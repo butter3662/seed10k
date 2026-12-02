@@ -20,7 +20,7 @@ export const LIMITS = {   // 사이트의 GAM과 같다 (판돈 한도: 평소 o
   bs: {nm: "벅샷 룰렛", min: 5, off: 100, on: 1000, minP: 2, maxP: 4},
   bm: {nm: "부루마블", min: 10, off: 100, on: 1000, minP: 2, maxP: 4},
 };
-export const BB_PER = 150;   // 전과빵: 전과 1개당 내는 돈
+export const BB_PER = 160;   // 전과빵: 전과 1개당 내는 돈
 export const LOBBY_IDLE_MS = 20 * 60_000;   // 대기실에서 20분 동안 아무 일도 없으면 닫고 판돈을 돌려준다
 export const OVER_KEEP_MS = 30 * 60_000;    // 끝난 방은 30분 뒤 닫는다
 const GAMES = {};                           // 게임별 규칙 (아래에서 등록)
@@ -56,7 +56,7 @@ export function handle(room0, priv0, req, now = Date.now(), rnd = Math.random) {
     if (!L || !GAMES[a.game]) return {err: "모르는 게임입니다"};
     if (!/^[A-Z0-9]{6}$/.test(req.code)) return {err: "방 코드가 잘못됐습니다"};
     if (a.mode !== "live" && a.mode !== "sim") return {err: "모드가 잘못됐습니다"};
-    // 👊 전과빵(벅샷 2명): 전과 bb개를 건다. 판돈은 전과 1개당 $150이고 이긴 사람에게 가지 않고 사라진다 (전과가 bb개 이상인지는 심판이 데이터베이스로 확인)
+    // 👊 전과빵(벅샷 2명): 전과 bb개를 건다. 판돈은 전과 1개당 $160이고 이긴 사람에게 가지 않고 사라진다 (전과가 bb개 이상인지는 심판이 데이터베이스로 확인)
     const bb = a.game === "bs" && a.bb ? Math.floor(+a.bb) : 0;
     if (a.bb && !(bb >= 1 && bb <= 100)) return {err: "거는 전과 수가 잘못됐습니다"};
     const stake = bb ? BB_PER * bb : r2(+a.stake);

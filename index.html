@@ -1344,7 +1344,7 @@ const DATA = {"kr":[{"id":"KR:005930","t":"005930","n":"삼성전자","e":"Samsu
    SEED 10K — 한·미 시가총액 상위 300 모의투자
    두 가지 모드: 실제 시세(live) / 시뮬레이션(sim)
    ========================================================= */
-const VERSION = '2.0.2';
+const VERSION = '2.0.3';
 const SAVE_KEYS = {sim:'seed10k.save.v1', live:'seed10k.live.v1'};
 const SET_KEY = 'seed10k.settings.v1';
 const LIVE_URL = 'data/prices.json';
@@ -5986,11 +5986,11 @@ function bsStart(){
   });
 }
 /* ───────── 👊 전과빵 ─────────
-   전과 n개를 걸고 벅샷을 한다. 전과 1개당 $150을 내고(사라짐), 이기면 전과 n개가 지워지고 지면 n개가 늘어난다.
+   전과 n개를 걸고 벅샷을 한다. 전과 1개당 $160을 내고(사라짐), 이기면 전과 n개가 지워지고 지면 n개가 늘어난다.
    혼자 하기: 낸 돈을 돈 기록('bbang')으로 남기고 서버에 시작(seed10k_bbang_start)을 알린 뒤 딜러와 한다. 끝나면 서버(seed10k_bbang_end)가 전과를 고친다.
      끝내지 않고 나간 판은 다음에 전과빵을 시작할 때 진 것으로 정산된다.
    같이 하기: 2명 방. 둘 다 전과가 건 개수 이상이어야 한다(심판이 확인). 끝나면 심판이 이긴 사람 n개 지우고 진 사람 n개 늘린다 */
-const BB_PER = 150;
+const BB_PER = 160;
 function bbDialog(mp, to){
   if (!ACC.user || ACC.tester) return toast('로그인한 계정만 할 수 있습니다', true);
   const max = bustN(); if (max < 1) return toast('전과가 있어야 전과빵을 할 수 있습니다', true);

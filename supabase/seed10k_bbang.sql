@@ -1,5 +1,5 @@
--- 👊 전과빵 (벅샷): 전과 n개를 걸고(전과 1개당 $150, 낸 돈은 사라짐) 이기면 전과 n개를 지우고, 지면 n개가 늘어난다. 여러 번 실행해도 된다.
--- 혼자 하기: 사이트가 시작(seed10k_bbang_start)·끝(seed10k_bbang_end)을 알린다. 시작할 때 낸 돈($150×n)은 돈 기록('bbang' 줄)으로 확인한다.
+-- 👊 전과빵 (벅샷): 전과 n개를 걸고(전과 1개당 $160, 낸 돈은 사라짐) 이기면 전과 n개를 지우고, 지면 n개가 늘어난다. 여러 번 실행해도 된다.
+-- 혼자 하기: 사이트가 시작(seed10k_bbang_start)·끝(seed10k_bbang_end)을 알린다. 시작할 때 낸 돈($160×n)은 돈 기록('bbang' 줄)으로 확인한다.
 -- 같이 하기(2명): 게임 서버가 판이 끝나면 seed10k_bbang_mp로 이긴 사람 n개 지우고 진 사람 n개 늘린다.
 create table if not exists public.seed10k_bbang (
   id bigserial primary key,
@@ -34,7 +34,7 @@ begin
 end $$;
 revoke all on function public.seed10k_bust_add(uuid, int) from public, anon, authenticated;
 
--- 혼자 하기 시작: 전과가 n개 이상이고, 최근 30분 안에 $150×n을 낸 돈 기록('bbang')이 있어야 한다. 끝내지 않은 판이 있으면 진 것으로 먼저 정산
+-- 혼자 하기 시작: 전과가 n개 이상이고, 최근 30분 안에 $160×n을 낸 돈 기록('bbang')이 있어야 한다. 끝내지 않은 판이 있으면 진 것으로 먼저 정산
 create or replace function public.seed10k_bbang_start(p_mode text, p_n int) returns jsonb language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); have int; lid bigint; o record; id bigint;
 begin
@@ -47,7 +47,7 @@ begin
   select count(*) into have from public.seed10k_busts where user_id = uid;
   if have < p_n then return jsonb_build_object('ok', false, 'err', format('전과가 %s개라 %s개를 걸 수 없습니다', have, p_n)); end if;
   select l.id into lid from public.seed10k_ledger l
-    where l.user_id = uid and l.why = 'bbang' and l.amt <= -150 * p_n + 0.01 and l.at > now() - interval '30 minutes'
+    where l.user_id = uid and l.why = 'bbang' and l.amt <= -160 * p_n + 0.01 and l.at > now() - interval '30 minutes'
       and not exists (select 1 from public.seed10k_bbang b where b.ledger_id = l.id)
     order by l.id desc limit 1;
   if lid is null then return jsonb_build_object('ok', false, 'err', '낸 돈 기록을 찾지 못했습니다'); end if;
