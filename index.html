@@ -926,6 +926,8 @@ html.bm-open .top,html.bm-open .tabbar{visibility:hidden}
 .mpc-bub.dn::after{bottom:auto;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:#fff}
 .mpc-bub.free::after{display:none}
 .mpc-bub b{font-weight:800;margin-right:6px;color:#8a6a1f}.mpc-bub b:empty{display:none}
+.bb-btn{border:1.5px solid color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);font-weight:800}
+.bb-n{display:flex;align-items:center;gap:10px;margin:8px 0}.bb-n input[type=range]{flex:1}.bb-n input[type=number]{width:64px;text-align:right;height:36px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:0 8px}
 .bug-row{width:min(100%,620px);display:flex;justify-content:center;padding:6px 0 2px}
 .bug-btn{border:1.5px solid color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--paper));font-weight:800;padding:0 16px;height:38px;border-radius:999px}
 .bug-rp{padding:8px 0;border-top:1px solid var(--rule)}.bug-rp:first-of-type{border-top:0}.bug-q{margin:4px 0;color:var(--ink-2);white-space:pre-wrap;word-break:break-word}.bug-a{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--brass) 10%,var(--surface));white-space:pre-wrap;word-break:break-word}
@@ -1342,7 +1344,7 @@ const DATA = {"kr":[{"id":"KR:005930","t":"005930","n":"삼성전자","e":"Samsu
    SEED 10K — 한·미 시가총액 상위 300 모의투자
    두 가지 모드: 실제 시세(live) / 시뮬레이션(sim)
    ========================================================= */
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 const SAVE_KEYS = {sim:'seed10k.save.v1', live:'seed10k.live.v1'};
 const SET_KEY = 'seed10k.settings.v1';
 const LIVE_URL = 'data/prices.json';
@@ -5910,7 +5912,7 @@ function bsCardHTML(){
     const h = s.hist.slice(0, 3).map(x => `<span class="${cls(x.pay - x.stake)}">${x.win ? '승' : '패'} ${signUSD(x.pay - x.stake)}</span>`).join(' · ');
     return `<div class="card-h"><h2>💥 벅샷 룰렛 ${infoBtn('bs')}</h2><small>이기면 2배</small></div>
       <p class="mg-desc">${h ? `최근 ${h}` : '실탄과 공포탄이 섞인 산탄총으로 딜러와 번갈아 쏩니다. 마지막까지 버티면 판돈 2배'}</p>
-      <div class="mg-foot"><span class="muted">한도 ${fmtUSDn(gamMax('bs'), 0)}</span><span style="display:flex;gap:6px">${regameBtn('bs', (bsS().hist[0] || {}).stake)}<button class="btn solid" id="bsGo" ${S.over ? 'disabled' : ''}>새 게임</button></span></div>`;
+      <div class="mg-foot"><span class="muted">한도 ${fmtUSDn(gamMax('bs'), 0)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${ACC.user && !ACC.tester && bustN() > 0 ? '<button class="btn bb-btn" id="bbGo">👊 전과빵</button>' : ''}${regameBtn('bs', (bsS().hist[0] || {}).stake)}<button class="btn solid" id="bsGo" ${S.over ? 'disabled' : ''}>새 게임</button></span></div>`;
   }
   return bsTableHTML(g, 0, {mine:true, solo:true});
 }
@@ -5982,6 +5984,70 @@ function bsStart(){
     BSV.msg = ''; bsRender();
     bsPlay(ev, () => bsTick());
   });
+}
+/* ───────── 👊 전과빵 ─────────
+   전과 n개를 걸고 벅샷을 한다. 전과 1개당 $150을 내고(사라짐), 이기면 전과 n개가 지워지고 지면 n개가 늘어난다.
+   혼자 하기: 낸 돈을 돈 기록('bbang')으로 남기고 서버에 시작(seed10k_bbang_start)을 알린 뒤 딜러와 한다. 끝나면 서버(seed10k_bbang_end)가 전과를 고친다.
+     끝내지 않고 나간 판은 다음에 전과빵을 시작할 때 진 것으로 정산된다.
+   같이 하기: 2명 방. 둘 다 전과가 건 개수 이상이어야 한다(심판이 확인). 끝나면 심판이 이긴 사람 n개 지우고 진 사람 n개 늘린다 */
+const BB_PER = 150;
+function bbDialog(mp, to){
+  if (!ACC.user || ACC.tester) return toast('로그인한 계정만 할 수 있습니다', true);
+  const max = bustN(); if (max < 1) return toast('전과가 있어야 전과빵을 할 수 있습니다', true);
+  if (!mp && bsS().cur) return toast('하던 벅샷 판을 먼저 끝내세요', true);
+  const c = showModal(`<h2>👊 전과빵${mp ? ' · 같이 하기' : ''}</h2>
+    <p style="margin:0">${mp ? '벅샷 1:1로 겨룹니다. <b>이긴 사람</b>은 건 만큼 전과가 지워지고, <b>진 사람</b>은 건 만큼 전과가 늘어납니다. 상대도 전과가 건 개수 이상이어야 들어올 수 있습니다.' : '딜러와 벅샷을 합니다. <b>이기면</b> 건 만큼 전과가 지워지고, <b>지면(기권 포함)</b> 건 만큼 전과가 늘어납니다.'}</p>
+    <p class="muted" style="margin:6px 0 0">전과 1개당 $${BB_PER}을 냅니다. 이 돈은 이겨도 돌려받지 않습니다. 지금 전과 ${max}개 · 달러 통장 ${fmtUSD(S.usd)}</p>
+    <div class="bb-n"><span>걸 전과</span><input type="range" id="bbR" min="1" max="${max}" value="1"><input type="number" id="bbN" min="1" max="${max}" value="1" inputmode="numeric"><span>개</span></div>
+    <p class="num" id="bbCost" style="margin:0;font-weight:800"></p>
+    <div class="acts"><button class="btn" data-close>취소</button><button class="btn solid" id="bbOk">시작</button></div>`);
+  const R = $('#bbR'), N = $('#bbN'), C = $('#bbCost');
+  const val = () => Math.max(1, Math.min(max, Math.floor(+N.value || 1)));
+  const draw = () => { const n = val(); C.innerHTML = `내는 돈 <b>${fmtUSD(n * BB_PER)}</b> · 이기면 전과 ${max} → ${max - n}, 지면 ${max} → ${max + n}`; };
+  R.oninput = () => { N.value = R.value; draw(); }; N.oninput = () => { R.value = val(); draw(); }; draw();
+  $('#bbOk').onclick = async () => {
+    const n = val(), cost = n * BB_PER;
+    if (S.usd + 1e-9 < cost) return toast(`달러가 모자랍니다 (${fmtUSD(cost)} 필요)`, true);
+    const b = $('#bbOk'); b.disabled = true;
+    if (mp){   // 같이 하기: 판돈(전과 n개 × $150)을 걸고 방을 만든다. 돈은 판이 시작할 때 빠진다
+      if (MP.busy) return; MP.busy = true;
+      const code = mpCode(); toast('방을 만드는 중…');
+      const r = await mpReq(code, 'create', {game:'bs', mode:S.mode, stake:cost, bb:n, il:false, nick:mpNick(), payAtStart:true}).finally(() => { MP.busy = false; });
+      if (!r.ok){ b.disabled = false; return toast(`방을 만들지 못했습니다: ${r.err}`, true); }
+      c(); mpEnter(code); if (to) onlSend(to, code, 'bs', cost);
+      return;
+    }
+    spendUSD(cost); lgTrack('bbang'); commit();
+    try {
+      await lgFlush();
+      const {data, error} = await ACC.sb.rpc('seed10k_bbang_start', {p_mode:S.mode, p_n:n});
+      if (error || !data || !data.ok) throw new Error(error ? error.message : (data && data.err) || '서버가 받지 않았습니다');
+      c();
+      const {g, ev} = BSE.newGame(['나', '딜러'], 0, Math.random, Math.random() < 0.5 ? 0 : 1);
+      g.il = false; g.tn = 1; g.cx = [0, BS_DLR_CX]; g.bb = {id:data.id, n, cost};
+      altLog('gamble', `👊 전과빵 ${n}개 시작 (낸 돈)`, -cost, 'USD');
+      bsS().cur = g; commit(); gmOpen('bs'); BSV.msg = `👊 전과빵 ${n}개 — 이기면 전과 ${n}개 지움, 지면 ${n}개 늘어남`; bsRender();
+      bsPlay(ev, () => bsTick());
+    } catch(e){
+      receiveUSD(cost); lgTrack('bbang:refund'); commit(); b.disabled = false;
+      toast(`전과빵을 시작하지 못했습니다: ${e.message || e} (낸 돈은 돌려받았습니다)`, true);
+    }
+  };
+}
+async function bbFinish(g){
+  const s = bsS(), win = g.win === 0, n = g.bb.n;
+  s.cur = null;
+  altLog('gamble', `벅샷 룰렛 ${win ? '승리' : g.quit ? '기권' : '패배'} (👊 전과빵 ${n}개 ${win ? '지움' : '늘어남'})`, 0, 'USD');
+  commit(); gmHide();
+  let left = null, err = '';
+  try { const {data, error} = await ACC.sb.rpc('seed10k_bbang_end', {p_id:g.bb.id, p_win:win}); if (error || !data || !data.ok) throw new Error(error ? error.message : (data && data.err) || ''); left = data.left; }
+  catch(e){ err = e.message || String(e); }
+  try { await bustSync(); } catch(e){}
+  showModal(`<h2 class="${win ? 'up' : ''}">${win ? '👊 이겼다! 전과를 지웠습니다' : '💀 졌다… 전과가 늘었습니다'}</h2>
+    <p>${win ? `전과 ${n}개가 지워졌습니다.` : `전과 ${n}개가 늘었습니다.`}${left !== null ? ` 지금 전과 <b>${left}개</b>` : ''}</p>
+    ${err ? `<p class="down">서버에 결과를 알리지 못했습니다: ${esc(err)} (다음에 전과빵을 시작할 때 진 것으로 정산될 수 있습니다)</p>` : ''}
+    <div class="acts"><button class="btn solid" data-close>확인</button></div>`);
+  try { renderTab(); renderHeader(); } catch(e){}
 }
 const BS_DLR_CX = 2;   // 혼자 하기 딜러 보정 횟수 (판마다)
 const bsLoader = g => g && g.pl.length === 2 && g.pl[1].nm === '딜러' && g.pl[0].nm === '나' ? 0 : g ? g.turn : -1;
@@ -6114,6 +6180,7 @@ function bsMine(a){
 }
 function bsFinish(run){
   const s = bsS(), g = s.cur; if (!g || !g.over || BSV.busy) return;
+  if (g.bb) return bbFinish(g);   // 👊 전과빵
   const win = g.win === 0, ran = !!run && !win && !g.tz;
   const half = !win && !ran && g.quit && g.quitHalf;
   const pay = win ? Math.round(g.stake * 2 * 100) / 100 : ran ? g.stake : half ? Math.round(g.stake * 50) / 100 : 0;
@@ -6164,6 +6231,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'bsGo'){ bsStart(); return; }
+  if (t.id === 'bbGo'){ bbDialog(); return; }
   if (t.id === 'bsOpen'){ gmOpen('bs'); setTimeout(bsTick, 300); return; }
   if (!t.closest('#bsCard')) return;
   if (t.id === 'bsEnd'){ bsFinish(false); return; }
@@ -7301,8 +7369,10 @@ async function mpNew(to){   // to: 대결을 신청할 사람 {uid, nick} (없�
   if (!(await mpRefAlive(true))) return toast('게임 서버(라즈베리파이)가 꺼져 있어 지금은 방을 만들 수 없습니다', true);
   const list = Object.entries(MP_GAMES).filter(([k, g]) => !g.hide);
   const c = showModal(`<h2>👥 ${to ? `${esc(to.nick)}에게 대결 신청` : '방 만들기'}</h2><p class="muted" style="margin:0 0 8px">게임을 고르세요</p>
-    <div class="mp-games">${list.map(([k, g]) => `<button class="btn mp-g" data-mpg="${k}" ${g.ready ? '' : 'disabled'}><b>${g.ic} ${g.nm}</b><small>${g.ready ? g.desc : '준비 중'}</small></button>`).join('')}</div>
+    <div class="mp-games">${list.map(([k, g]) => `<button class="btn mp-g" data-mpg="${k}" ${g.ready ? '' : 'disabled'}><b>${g.ic} ${g.nm}</b><small>${g.ready ? g.desc : '준비 중'}</small></button>`).join('')}
+      <button class="btn mp-g" data-mpbb ${bustN() > 0 ? '' : 'disabled'}><b>👊 전과빵</b><small>${bustN() > 0 ? `벅샷 2명 · 전과를 걸고 이기면 지우고 지면 늘어남 (1개당 $${BB_PER})` : '전과가 있어야 할 수 있습니다'}</small></button></div>
     <div class="acts"><button class="btn" data-close>닫기</button></div>`);
+  const bbB = $('#modal [data-mpbb]'); if (bbB) bbB.onclick = () => { c(); bbDialog(true, to); };
   $$('#modal [data-mpg]').forEach(b => b.onclick = () => {
     const k = b.dataset.mpg; c();
     // 판돈 정하기 (혼자 할 때와 같은 한도·같은 창). 낸 뒤 방을 만든다
@@ -7339,6 +7409,7 @@ async function mpJoin(pre, auto){   // auto: 대결 신청을 받아 바로 방�
     const g = MP_GAMES[room.game] || {nm:room.game, ic:''};
     $('#modal').innerHTML = `<h2>${g.ic} ${g.nm} · 방 ${code}</h2>
       <p>방장 <b>${esc(room.state.seats[0] ? room.state.seats[0].nick : '')}</b> · ${room.state.seats.length}/${room.state.maxP}명${room.il ? ' · <b class="down">🚨 불법 모드 방</b>' : ''}</p>
+      ${room.state.bb ? `<p class="down"><b>👊 전과빵 ${room.state.bb}개</b>: 이기면 내 전과 ${room.state.bb}개가 지워지고, 지면 ${room.state.bb}개가 늘어납니다. 전과가 ${room.state.bb}개 이상이어야 들어갈 수 있고, 낸 돈은 이겨도 돌려받지 않습니다.</p>` : ''}
       <p>판돈은 <b class="num">${fmtUSD(room.stake)}</b>입니다. <b>판이 시작할 때</b> 달러 통장에서 빠지고, 대기실에서 나가면 아무것도 빠지지 않습니다.</p>
       ${room.il && !gamIl() ? '<p class="down">불법 모드 방이라 들어가면 불법 모드가 켜집니다 (끝날 때 경찰 단속 확률이 있습니다).</p>' : ''}
       <div class="acts"><button class="btn" data-close>닫기</button><button class="btn solid" id="mpPay">참가 (판돈 ${fmtUSD(room.stake)})</button></div>`;
@@ -7431,7 +7502,7 @@ function mpRender(){
     return;
   }
   const body = !R ? '<p class="muted">방을 불러오는 중…</p>' : R.status === 'closed' ? `<p>방이 닫혔습니다.</p><p class="muted">시작 전에 닫힌 방은 판돈이 빠지지 않습니다.</p>` : R.status === 'lobby' ? mpLobbyHTML(R) : (MP_VIEW[R.game] || (() => ''))(R);
-  ov.innerHTML = `<div class="bm-top"><button class="btn" id="mpClose">닫기</button><div class="bm-ttl"><b>${g ? g.ic + ' ' + g.nm : '👥 같이 하기'}</b><small>${mpSpec() ? '👀 관전 중 · ' : ''}방 ${esc(MP.code || '')} · 달러 통장 ${fmtUSD(S.usd)}${esc(mpWatchTxt())}</small></div>${mpSpec() ? '<span class="gm-sp"></span>' : '<button class="btn" id="mpLeave">나가기</button>'}</div>
+  ov.innerHTML = `<div class="bm-top"><button class="btn" id="mpClose">닫기</button><div class="bm-ttl"><b>${R && R.state.bb ? `👊 전과빵 ${R.state.bb}개` : g ? g.ic + ' ' + g.nm : '👥 같이 하기'}</b><small>${mpSpec() ? '👀 관전 중 · ' : ''}방 ${esc(MP.code || '')} · 달러 통장 ${fmtUSD(S.usd)}${esc(mpWatchTxt())}</small></div>${mpSpec() ? '<span class="gm-sp"></span>' : '<button class="btn" id="mpLeave">나가기</button>'}</div>
     <section class="card c-mg gm-body">${body}${acNote()}</section>`;
   mpTick();
   if (R && MP_UPD[R.game] && (R.status === 'play' || R.status === 'over')) MP_UPD[R.game](R);

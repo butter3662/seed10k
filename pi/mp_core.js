@@ -20,6 +20,7 @@ export const LIMITS = {   // 사이트의 GAM과 같다 (판돈 한도: 평소 o
   bs: {nm: "벅샷 룰렛", min: 5, off: 100, on: 1000, minP: 2, maxP: 4},
   bm: {nm: "부루마블", min: 10, off: 100, on: 1000, minP: 2, maxP: 4},
 };
+export const BB_PER = 150;   // 전과빵: 전과 1개당 내는 돈
 export const LOBBY_IDLE_MS = 20 * 60_000;   // 대기실에서 20분 동안 아무 일도 없으면 닫고 판돈을 돌려준다
 export const OVER_KEEP_MS = 30 * 60_000;    // 끝난 방은 30분 뒤 닫는다
 const GAMES = {};                           // 게임별 규칙 (아래에서 등록)
@@ -55,12 +56,15 @@ export function handle(room0, priv0, req, now = Date.now(), rnd = Math.random) {
     if (!L || !GAMES[a.game]) return {err: "모르는 게임입니다"};
     if (!/^[A-Z0-9]{6}$/.test(req.code)) return {err: "방 코드가 잘못됐습니다"};
     if (a.mode !== "live" && a.mode !== "sim") return {err: "모드가 잘못됐습니다"};
-    const stake = r2(+a.stake);
+    // 👊 전과빵(벅샷 2명): 전과 bb개를 건다. 판돈은 전과 1개당 $150이고 이긴 사람에게 가지 않고 사라진다 (전과가 bb개 이상인지는 심판이 데이터베이스로 확인)
+    const bb = a.game === "bs" && a.bb ? Math.floor(+a.bb) : 0;
+    if (a.bb && !(bb >= 1 && bb <= 100)) return {err: "거는 전과 수가 잘못됐습니다"};
+    const stake = bb ? BB_PER * bb : r2(+a.stake);
     const max = a.il ? L.on : L.off;
-    if (!(stake >= L.min && stake <= max)) return {err: `판돈은 $${L.min}~$${max}입니다`};
-    const maxP = Math.max(L.minP, Math.min(L.maxP, Math.floor(+a.maxP || L.maxP)));
-    const room = {code: req.code, game: a.game, mode: a.mode, host: uid, stake, il: !!a.il, status: "lobby",
-      state: {seats: [seatOf2(uid, a)], maxP, seq: 0, at: now}};
+    if (!bb && !(stake >= L.min && stake <= max)) return {err: `판돈은 $${L.min}~$${max}입니다`};
+    const maxP = bb ? 2 : Math.max(L.minP, Math.min(L.maxP, Math.floor(+a.maxP || L.maxP)));
+    const room = {code: req.code, game: a.game, mode: a.mode, host: uid, stake, il: bb ? false : !!a.il, status: "lobby",
+      state: {seats: [seatOf2(uid, a)], maxP, seq: 0, at: now, ...(bb ? {bb} : {})}};
     bump(room, {t: "join", who: 0});
     return {room, priv: {}, payouts: [], res: {code: req.code}};
   }
@@ -627,6 +631,8 @@ GAMES.bs = {
     bsSelfCheck(room, priv);
     const st = room.state, g = st.g, n = st.seats.length, r = BSE.ranking(g);
     room.status = "over"; st.deadline = null; g.rank = st.seats.map((s, i) => r.indexOf(i) + 1); g.why = "마지막 생존";
+    if (st.bb) return {payouts: st.seats.map((s, i) => ({user_id: s.uid, amount: 0, cost: room.stake, il: false,   // 전과빵: 낸 돈은 사라지고, 전과는 심판이 옮긴다
+      note: `👊 전과빵 ${st.bb}개 ${i === g.win ? "승 (전과 지움)" : "패 (전과 늘어남)"}${s.left ? " (기권)" : ""}`}))};
     return {payouts: st.seats.map((s, i) => ({user_id: s.uid, amount: i === g.win ? r2(room.stake * n) : 0, cost: room.stake, il: room.il,
       note: `벅샷 룰렛 ${n}명 ${i === g.win ? "승" : `${g.rank[i]}위`}${s.left ? " (기권)" : ""}`}))};
   },

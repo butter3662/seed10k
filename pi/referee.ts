@@ -107,6 +107,14 @@ async function watch(room0: Room | undefined, room: Room, priv: any, payouts: an
   const res = resultOf(room);
   res.summary = { ...(res.summary || {}), net: netOf(payouts) };   // 각자의 손익: 몰아주기(두 계정 사이에 넘어간 돈) 계산용
   await rest("POST", "seed10k_mp_results", [res], "return=minimal");
+  // 👊 전과빵: 이긴 사람 전과 n개 지우고, 진 사람 n개 늘린다
+  if (room.game === "bs" && room.state.bb && room.state.g) {
+    const g = room.state.g, seats = room.state.seats, w = seats[g.win], l = seats.find((x: any, i: number) => i !== g.win);
+    if (w && l) {
+      try { await rest("POST", "rpc/seed10k_bbang_mp", { p_win: w.uid, p_lose: l.uid, p_n: room.state.bb, p_code: room.code, p_mode: room.mode }); }
+      catch (e) { console.error("[seed10k-ref] 전과빵 정산 실패:", String((e as Error)?.message || e).slice(0, 200)); await alert({ kind: "bbang_fail", game: "bs", code: room.code, mode: room.mode, uid: w.uid, other: l.uid, msg: `전과빵 ${room.state.bb}개 정산 실패 (방 ${room.code}): 수동으로 확인 필요` }); }
+    }
+  }
   // 판 기록 (10일 보관, 버그 신고가 걸리면 확인할 때까지 보관): 모든 행동·시간 초과·처음과 끝 상태
   try {
     const seats = room.state.seats || [], pays = payouts.filter((p: any) => p && p.user_id);
@@ -210,6 +218,10 @@ async function tester(uid: string) {   // 테스트 계정(돈이 줄지 않음)
   try { const r = await rest("GET", `seed10k_testers?user_id=eq.${encodeURIComponent(uid)}&select=user_id`) || []; return r.length > 0; }
   catch { return false; }   // 표가 아직 없으면(SQL 실행 전) 막지 않는다
 }
+async function bustCount(uid: string) {   // 전과 수 (전과빵: 건 개수 이상이어야 한다)
+  const r = await rest("GET", `seed10k_busts?user_id=eq.${encodeURIComponent(uid)}&select=id`) || [];
+  return r.length;
+}
 async function banned(uid: string) {
   const r = await rest("GET", `seed10k_mp_bans?user_id=eq.${encodeURIComponent(uid)}&select=user_id`) || [];
   return r.length > 0;
@@ -237,6 +249,15 @@ async function processReq(q: any, shown?: (r: { ok: boolean; err?: string; res?:
       const why = await banned(q.user_id) ? "부정행위로 멀티플레이가 제한된 계정입니다" : await tester(q.user_id) ? "테스트 계정은 멀티플레이를 할 수 없습니다" : "";
       if (why) { handled++; r = { ok: false, err: why }; shown?.(r); return r; }
       await linkNote(q.user_id, q.dev || "");
+    }
+    // 👊 전과빵: 방을 만들 때·들어올 때·시작할 때 모두 전과가 건 개수 이상인지 확인 (둘 중 적은 사람 수까지만 걸 수 있는 셈)
+    const bb = q.kind === "create" ? (q.arg && q.arg.game === "bs" ? Math.floor(+q.arg.bb || 0) : 0) : (room0 && room0.state && room0.state.bb) || 0;
+    if (bb && (q.kind === "create" || q.kind === "join" || q.kind === "start")) {
+      const who: string[] = q.kind === "start" && room0 ? room0.state.seats.filter((x: any) => !x.left).map((x: any) => x.uid) : [q.user_id];
+      for (const u of who) {
+        const have = await bustCount(u);
+        if (have < bb) { const nm = room0 ? (room0.state.seats.find((x: any) => x.uid === u) || {}).nick : ""; r = { ok: false, err: `${u === q.user_id ? "내" : `${nm}의`} 전과가 ${have}개라 전과빵 ${bb}개에 낄 수 없습니다` }; shown?.(r); return r; }
+      }
     }
     const out = handle(room0 || null, privs.get(q.code) || {}, q, Date.now(), Math.random);
     handled++;
