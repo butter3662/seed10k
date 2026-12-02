@@ -926,7 +926,7 @@ html.bm-open .top,html.bm-open .tabbar{visibility:hidden}
 .mpc-bub.dn::after{bottom:auto;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:#fff}
 .mpc-bub.free::after{display:none}
 .mpc-bub b{font-weight:800;margin-right:6px;color:#8a6a1f}.mpc-bub b:empty{display:none}
-.bb-btn{border:1.5px solid color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);font-weight:800}
+.bb-btn:disabled{opacity:.45}.bb-btn{border:1.5px solid color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);font-weight:800}
 .bb-n{display:flex;align-items:center;gap:10px;margin:8px 0}.bb-n input[type=range]{flex:1}.bb-n input[type=number]{width:64px;text-align:right;height:36px;border:1px solid var(--rule);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;padding:0 8px}
 .bug-row{width:min(100%,620px);display:flex;justify-content:center;padding:6px 0 2px}
 .bug-btn{border:1.5px solid color-mix(in srgb,var(--danger) 55%,transparent);color:var(--danger);background:color-mix(in srgb,var(--danger) 9%,var(--paper));font-weight:800;padding:0 16px;height:38px;border-radius:999px}
@@ -1344,7 +1344,7 @@ const DATA = {"kr":[{"id":"KR:005930","t":"005930","n":"삼성전자","e":"Samsu
    SEED 10K — 한·미 시가총액 상위 300 모의투자
    두 가지 모드: 실제 시세(live) / 시뮬레이션(sim)
    ========================================================= */
-const VERSION = '2.0.3';
+const VERSION = '2.0.4';
 const SAVE_KEYS = {sim:'seed10k.save.v1', live:'seed10k.live.v1'};
 const SET_KEY = 'seed10k.settings.v1';
 const LIVE_URL = 'data/prices.json';
@@ -5912,7 +5912,7 @@ function bsCardHTML(){
     const h = s.hist.slice(0, 3).map(x => `<span class="${cls(x.pay - x.stake)}">${x.win ? '승' : '패'} ${signUSD(x.pay - x.stake)}</span>`).join(' · ');
     return `<div class="card-h"><h2>💥 벅샷 룰렛 ${infoBtn('bs')}</h2><small>이기면 2배</small></div>
       <p class="mg-desc">${h ? `최근 ${h}` : '실탄과 공포탄이 섞인 산탄총으로 딜러와 번갈아 쏩니다. 마지막까지 버티면 판돈 2배'}</p>
-      <div class="mg-foot"><span class="muted">한도 ${fmtUSDn(gamMax('bs'), 0)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${ACC.user && !ACC.tester && bustN() > 0 ? '<button class="btn bb-btn" id="bbGo">👊 전과빵</button>' : ''}${regameBtn('bs', (bsS().hist[0] || {}).stake)}<button class="btn solid" id="bsGo" ${S.over ? 'disabled' : ''}>새 게임</button></span></div>`;
+      <div class="mg-foot"><span class="muted">한도 ${fmtUSDn(gamMax('bs'), 0)}</span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${(() => { const ok = ACC.user && !ACC.tester && bustN() > 0; return `<button class="btn bb-btn" id="bbGo" ${ok ? '' : 'disabled'} title="${ok ? '전과를 걸고 딜러와 벅샷' : !ACC.user ? '로그인해야 할 수 있습니다' : '전과가 있어야 할 수 있습니다'}">👊 전과빵</button>`; })()}${regameBtn('bs', (bsS().hist[0] || {}).stake)}<button class="btn solid" id="bsGo" ${S.over ? 'disabled' : ''}>새 게임</button></span></div>`;
   }
   return bsTableHTML(g, 0, {mine:true, solo:true});
 }
